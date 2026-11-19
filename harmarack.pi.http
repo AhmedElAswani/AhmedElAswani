@@ -1,0 +1,6 @@
+@harmarack.pi_HostAddress = http://localhost:5097
+
+GET {{harmarack.pi_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

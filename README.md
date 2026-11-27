@@ -98,7 +98,6 @@ I'm interested in designing maintainable, scalable, and well-structured applicat
 ### 🚀 No Projects Published Yet
 
 I'm currently working on new projects.
-
 Stay tuned for upcoming updates! 💻
 <!-- LATEST_PROJECT:END -->
 

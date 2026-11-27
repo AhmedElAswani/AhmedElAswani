@@ -1,15 +1,21 @@
- <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=venom&height=220&color=0:09090F,50:172554,100:06B6D4&text=AHMED%20ADEL&fontColor=FFFFFF&fontSize=55&fontAlignY=45&desc=JUNIOR%20FLUTTER%20DEVELOPER%20%7C%20ASPIRING%20SOFTWARE%20ENGINEER&descSize=13&descAlignY=65&animation=fadeIn" width="100%" alt="Ahmed Adel profile banner"/>
+<div align="center">
 
-<br/>
+<img src="https://capsule-render.vercel.app/api?type=venom&height=230&color=0:0B0B0F,50:251014,100:EF4444&text=AHMED%20ADEL&fontColor=FFFFFF&fontSize=58&fontAlignY=43&desc=JUNIOR%20FLUTTER%20DEVELOPER%20%7C%20ASPIRING%20SOFTWARE%20ENGINEER&descSize=13&descAlignY=63&animation=fadeIn" width="100%" alt="Ahmed Adel Profile Banner"/>
 
-<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=500&size=20&duration=3000&pause=1000&color=22D3EE&center=true&vCenter=true&width=650&lines=Junior+Flutter+Developer;Aspiring+Software+Engineer;Building+Apps+with+Flutter+%26+Dart;Problem+Solver+in+Progress" alt="Typing animation"/>
+<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=500&size=20&duration=3000&pause=1000&color=EF4444&center=true&vCenter=true&width=650&lines=Junior+Flutter+Developer;Aspiring+Software+Engineer;Building+Apps+with+Flutter+%26+Dart;Problem+Solver+in+Progress" alt="Typing Animation"/>
 
 <br/><br/>
 
-<a href="https://www.linkedin.com/in/ahmed-adel-5754a1376/"><img src="https://img.shields.io/badge/LinkedIn-Connect-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white" alt="LinkedIn"/></a>
-<a href="mailto:ahmedadelelaswani@gmail.com"><img src="https://img.shields.io/badge/Gmail-Contact_Me-EA4335?style=for-the-badge&logo=gmail&logoColor=white" alt="Gmail"/></a>
+<a href="https://github.com/AhmedElAswani">
+<img src="https://img.shields.io/badge/GitHub-18181B?style=for-the-badge&logo=github&logoColor=EF4444" alt="GitHub"/>
+</a>
+<a href="https://www.linkedin.com/in/ahmed-adel-5754a1376/">
+<img src="https://img.shields.io/badge/LinkedIn-18181B?style=for-the-badge&logo=linkedin&logoColor=EF4444" alt="LinkedIn"/>
+</a>
+<a href="https://mail.google.com/mail/?view=cm&fs=1&to=ahmedadelelaswani%40gmail.com">
+<img src="https://img.shields.io/badge/Contact_Me-18181B?style=for-the-badge&logo=gmail&logoColor=EF4444" alt="Contact Me"/>
+</a>
 
 </div>
 
@@ -47,13 +53,13 @@
 
 <div align="left">
 <img src="https://skillicons.dev/icons?i=firebase,dotnet&theme=dark" alt="Firebase and .NET"/>
-<img src="https://img.shields.io/badge/SQL_Server-CC2927?style=for-the-badge&logo=microsoftsqlserver&logoColor=white" alt="SQL Server"/>
+<img src="https://img.shields.io/badge/SQL_Server-18181B?style=for-the-badge&logo=microsoftsqlserver&logoColor=EF4444" alt="SQL Server"/>
 </div>
 
 ### 🧰 Tools & Environment
 
 <div align="left">
-<img src="https://skillicons.dev/icons?i=git,github,vscode,visualstudio,androidstudio,figma&theme=dark" alt="Git, GitHub, VS Code, Visual Studio, Android Studio, and Figma"/>
+<img src="https://skillicons.dev/icons?i=git,github,vscode,visualstudio,androidstudio,figma&theme=dark" alt="Development Tools"/>
 </div>
 
 ### 🎨 UI/UX Design
@@ -65,100 +71,36 @@
 
 ---
 
+
 ## 🏗️ Architecture & Software Design
 
-I’m interested in designing maintainable, scalable, and well-structured applications using modern software engineering principles.
+I'm interested in designing maintainable, scalable, and well-structured applications using modern software engineering principles.
 
-### 🎨 Architecture Patterns
+<div align="center">
 
-<table>
-<tr>
-<td align="center" width="33%">
+### MVC Architecture
 
-**MVC Architecture**
+<img src="./assets/architecture/mvc.svg" width="100%" alt="MVC Architecture"/>
 
-<a href="https://www.geeksforgeeks.org/system-design/mvc-design-pattern/">
-<img src="https://img.shields.io/badge/MVC-0891B2?style=for-the-badge&logo=dotnet&logoColor=white" alt="MVC Architecture"/>
-</a>
+<br/><br/>
 
-Separates application responsibilities into Model, View, and Controller.
+### Clean Architecture
 
-</td>
-<td align="center" width="33%">
+<img src="./assets/architecture/clean.svg" width="100%" alt="Clean Architecture"/>
 
-**Clean Architecture**
-
-<a href="https://github.com/ResoCoder/flutter-tdd-clean-architecture-course">
-<img src="https://img.shields.io/badge/Clean_Architecture-059669?style=for-the-badge&logo=flutter&logoColor=white" alt="Clean Architecture"/>
-</a>
-
-Organizes business rules into layers and reduces framework dependencies.
-
-</td>
-<td align="center" width="33%">
-
-**BLoC Pattern**
-
-<a href="https://bloclibrary.dev/">
-<img src="https://img.shields.io/badge/BLoC-7C3AED?style=for-the-badge&logo=flutter&logoColor=white" alt="BLoC Pattern"/>
-</a>
-
-Separates UI updates from state transitions using events and states.
-
-</td>
-</tr>
-</table>
-
-### 🧱 Core Design Principles
-
-- **Separation of Concerns** — Every component has a clear responsibility.
-- **Reusability** — Build reusable widgets and shared components.
-- **Maintainability** — Keep code organized and easy to modify.
-- **Scalability** — Design structures that can evolve with application requirements.
-- **Dependency Management** — Reduce unnecessary coupling between components.
-
-*These are architectural concepts I’m exploring, not a claim that every pattern is implemented in one project.*
+</div>
 
 ---
 
-## 🚀 Featured Projects
+## 🚀 Latest Project
 
-### 🛍️ Flutter E-Commerce Application
+<!-- LATEST_PROJECT:START -->
+### 🚀 No Projects Published Yet
 
-A Flutter project focused on building a clean and reusable shopping interface.
+I'm currently working on new projects.
 
-- Reusable widgets and product cards.
-- Product categories and product listings.
-- Shared styling and organized UI components.
-- Structured data models and reusable components.
-- Maintainable Flutter project organization.
-
-**Tech:** Flutter · Dart
-
-### 🧩 Dart OOP Projects
-
-Console-based projects and exercises focused on programming fundamentals.
-
-- Encapsulation and inheritance.
-- Mixins and generics.
-- Asynchronous programming using `Future` and `async/await`.
-- Object-oriented design and code organization.
-
-**Tech:** Dart
-
----
-
-## 📚 Currently Learning
-
-- Flutter UI development and reusable widgets.
-- State management with Provider and BLoC.
-- Firebase and cloud-backed application development.
-- Software architecture and design patterns.
-- Clean code and maintainable project structures.
-- Object-oriented programming and SOLID principles.
-- Backend development with ASP.NET Core and SQL Server.
-- UI/UX fundamentals and interface design.
-- Algorithms and problem-solving techniques.
+Stay tuned for upcoming updates! 💻
+<!-- LATEST_PROJECT:END -->
 
 ---
 
@@ -179,13 +121,50 @@ Console-based projects and exercises focused on programming fundamentals.
 
 <div align="center">
 
-<img height="165" src="https://github-readme-stats.vercel.app/api?username=AhmedElAswani&show_icons=true&hide_border=true&bg_color=09090F&title_color=22D3EE&icon_color=818CF8&text_color=E4E4E7&ring_color=22D3EE" alt="GitHub statistics"/>
+<img width="49%" src="https://github-readme-stats.vercel.app/api?username=AhmedElAswani&show_icons=true&hide_border=true&bg_color=0B0B0F&title_color=EF4444&icon_color=FF6B6B&text_color=E4E4E7&ring_color=EF4444" alt="GitHub Statistics"/>
 
-<img height="165" src="https://github-readme-stats.vercel.app/api/top-langs/?username=AhmedElAswani&layout=compact&hide_border=true&bg_color=09090F&title_color=22D3EE&text_color=E4E4E7" alt="Most used programming languages"/>
+<img width="49%" src="https://github-readme-stats.vercel.app/api/top-langs/?username=AhmedElAswani&layout=compact&hide_border=true&bg_color=0B0B0F&title_color=EF4444&text_color=E4E4E7" alt="Most Used Languages"/>
 
 <br/><br/>
 
-<img src="https://github-readme-streak-stats.herokuapp.com/?user=AhmedElAswani&hide_border=true&background=09090F&ring=22D3EE&fire=818CF8&currStreakLabel=22D3EE&sideLabels=E4E4E7&currStreakNum=FFFFFF&sideNums=FFFFFF&dates=9CA3AF" width="70%" alt="GitHub contribution streak"/>
+<img width="80%" src="https://github-readme-streak-stats.herokuapp.com/?user=AhmedElAswani&hide_border=true&background=0B0B0F&ring=EF4444&fire=FF6B6B&currStreakLabel=EF4444&sideLabels=E4E4E7&currStreakNum=FFFFFF&sideNums=FFFFFF&dates=9CA3AF" alt="GitHub Contribution Streak"/>
+
+</div>
+
+---
+
+## ⏱️ GitHub Activity
+
+<div align="center">
+
+<table>
+<tr>
+<td width="50%" align="center">
+
+**Most Productive Time**
+
+<img src="https://github-profile-summary-cards.vercel.app/api/cards/productive-time?username=AhmedElAswani&theme=github_dark&utcOffset=2" width="100%" alt="Most Productive Time"/>
+
+</td>
+<td width="50%" align="center">
+
+**Commit Statistics**
+
+<img src="https://github-profile-summary-cards.vercel.app/api/cards/stats?username=AhmedElAswani&theme=github_dark" width="100%" alt="Commit Statistics"/>
+
+</td>
+</tr>
+</table>
+
+</div>
+
+---
+
+## 🔥 Contribution Activity
+
+<div align="center">
+
+<img src="https://ghchart.rshah.org/EF4444/AhmedElAswani" alt="GitHub Contribution Graph" width="100%"/>
 
 </div>
 
@@ -195,22 +174,24 @@ Console-based projects and exercises focused on programming fundamentals.
 
 <div align="center">
 
-<a href="https://www.linkedin.com/in/ahmed-adel-5754a1376/"><img src="https://img.shields.io/badge/LinkedIn-Let's_Connect-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white" alt="LinkedIn"/></a>
-<a href="mailto:ahmedadelelaswani@gmail.com"><img src="https://img.shields.io/badge/Gmail-Send_Me_an_Email-EA4335?style=for-the-badge&logo=gmail&logoColor=white" alt="Gmail"/></a>
+<a href="https://github.com/AhmedElAswani">
+<img src="https://img.shields.io/badge/GitHub-Visit_Profile-18181B?style=for-the-badge&logo=github&logoColor=EF4444" alt="GitHub"/>
+</a>
+
+<a href="https://www.linkedin.com/in/ahmed-adel-5754a1376/">
+<img src="https://img.shields.io/badge/LinkedIn-Let's_Connect-18181B?style=for-the-badge&logo=linkedin&logoColor=EF4444" alt="LinkedIn"/>
+</a>
+
+<a href="https://mail.google.com/mail/?view=cm&fs=1&to=ahmedadelelaswani%40gmail.com">
+<img src="https://img.shields.io/badge/Gmail-Contact_Me-18181B?style=for-the-badge&logo=gmail&logoColor=EF4444" alt="Gmail"/>
+</a>
 
 <br/><br/>
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:06B6D4,100:09090F&height=100&section=footer" width="100%" alt="Footer banner"/>
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:EF4444,50:251014,100:0B0B0F&height=120&section=footer" width="100%" alt="Footer Banner"/>
 
-**Thanks for visiting my profile!**
+**BUILDING TODAY. SHIPPING TOMORROW.**
 
-*Keep Learning · Keep Building · Keep Solving*
+<sub>Keep Learning · Keep Building · Keep Solving</sub>
 
 </div>
-
-<!-- LATEST_PROJECT:START -->
-### 🚀 No Projects Published Yet
-
-I'm currently working on new projects.
-Stay tuned for upcoming updates! 💻
-<!-- LATEST_PROJECT:END -->

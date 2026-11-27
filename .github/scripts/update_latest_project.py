@@ -36,11 +36,8 @@ repos = [
 
 if repos:
     repo = repos[0]
-
     name = repo["name"]
-    description = (
-        repo.get("description") or "A project I'm working on."
-    ).replace("|", "\\|")
+    description = (repo.get("description") or "A project I'm working on.").replace("|", "\\|")
     language = repo.get("language") or "Not specified"
     link = repo["html_url"]
 
@@ -64,8 +61,9 @@ Stay tuned for upcoming updates! 💻
 with open(README, "r", encoding="utf-8") as file:
     readme = file.read()
 
+# Create the markers automatically if they don't exist
 if START not in readme or END not in readme:
-    raise SystemExit("Latest project markers not found in README.")
+    readme = readme.rstrip() + "\n\n" + START + "\n" + END + "\n"
 
 before, remaining = readme.split(START, 1)
 _, after = remaining.split(END, 1)

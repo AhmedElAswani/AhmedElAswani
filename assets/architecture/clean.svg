@@ -1,0 +1,38 @@
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 440" width="1200" height="440">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#111114"/>
+      <stop offset="100%" stop-color="#250D13"/>
+    </linearGradient>
+    <linearGradient id="outer" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3B151D"/>
+      <stop offset="100%" stop-color="#190D11"/>
+    </linearGradient>
+    <linearGradient id="middle" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7F2634"/>
+      <stop offset="100%" stop-color="#3A111A"/>
+    </linearGradient>
+    <linearGradient id="core" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FF7777"/>
+      <stop offset="100%" stop-color="#EF4444"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="440" rx="22" fill="url(#bg)"/>
+  <rect x="2" y="2" width="1196" height="436" rx="20" fill="none" stroke="#51212A" stroke-width="2"/>
+
+  <text x="600" y="52" fill="#FFFFFF" font-size="27" font-family="Arial" font-weight="bold" text-anchor="middle">CLEAN ARCHITECTURE</text>
+  <path d="M100 75 H1100" stroke="#54232C" stroke-width="2"/>
+
+  <circle cx="600" cy="255" r="155" fill="url(#outer)" stroke="#EF4444" stroke-width="4"/>
+  <circle cx="600" cy="255" r="112" fill="url(#middle)" stroke="#FF7777" stroke-width="4"/>
+  <circle cx="600" cy="255" r="68" fill="url(#core)" stroke="#FFFFFF" stroke-width="3"/>
+
+  <text x="600" y="118" fill="#FFFFFF" font-size="21" font-family="Arial" font-weight="bold" text-anchor="middle">INFRASTRUCTURE</text>
+  <text x="600" y="183" fill="#FFFFFF" font-size="20" font-family="Arial" font-weight="bold" text-anchor="middle">APPLICATION</text>
+  <text x="600" y="249" fill="#FFFFFF" font-size="19" font-family="Arial" font-weight="bold" text-anchor="middle">DOMAIN</text>
+  <text x="600" y="274" fill="#FFFFFF" font-size="14" font-family="Arial" text-anchor="middle">CORE</text>
+
+  <text x="600" y="430" fill="#FF9999" font-size="14" font-family="Arial" text-anchor="middle">DEPENDENCIES POINT INWARD</text>
+</svg>

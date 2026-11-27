@@ -1,0 +1,47 @@
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#111114"/>
+      <stop offset="100%" stop-color="#250D13"/>
+    </linearGradient>
+    <linearGradient id="red" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FF7777"/>
+      <stop offset="100%" stop-color="#EF4444"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="360" rx="22" fill="url(#bg)"/>
+  <rect x="2" y="2" width="1196" height="356" rx="20" fill="none" stroke="#51212A" stroke-width="2"/>
+
+  <text x="600" y="55" fill="#FFFFFF" font-size="27" font-family="Arial" font-weight="bold" text-anchor="middle">MVC ARCHITECTURE</text>
+  <path d="M100 78 H1100" stroke="#54232C" stroke-width="2"/>
+
+  <g stroke="url(#red)" stroke-width="4" fill="none">
+    <path d="M365 205 H420"/>
+    <path d="M408 193 L420 205 L408 217"/>
+    <path d="M780 205 H835"/>
+    <path d="M823 193 L835 205 L823 217"/>
+  </g>
+
+  <g>
+    <circle cx="250" cy="205" r="92" fill="#190D11" stroke="#EF4444" stroke-width="4"/>
+    <circle cx="250" cy="205" r="78" fill="none" stroke="#6F2632" stroke-width="2"/>
+    <text x="250" y="198" fill="#FFFFFF" font-size="29" font-family="Arial" font-weight="bold" text-anchor="middle">VIEW</text>
+    <text x="250" y="231" fill="#FF7777" font-size="16" font-family="Arial" text-anchor="middle">UI LAYER</text>
+  </g>
+
+  <g>
+    <circle cx="600" cy="205" r="92" fill="#250D13" stroke="#FF7777" stroke-width="4"/>
+    <circle cx="600" cy="205" r="78" fill="none" stroke="#8B303D" stroke-width="2"/>
+    <text x="600" y="198" fill="#FFFFFF" font-size="25" font-family="Arial" font-weight="bold" text-anchor="middle">CONTROLLER</text>
+    <text x="600" y="231" fill="#FF7777" font-size="16" font-family="Arial" text-anchor="middle">LOGIC LAYER</text>
+  </g>
+
+  <g>
+    <circle cx="950" cy="205" r="92" fill="#190D11" stroke="#EF4444" stroke-width="4"/>
+    <circle cx="950" cy="205" r="78" fill="none" stroke="#6F2632" stroke-width="2"/>
+    <text x="950" y="198" fill="#FFFFFF" font-size="29" font-family="Arial" font-weight="bold" text-anchor="middle">MODEL</text>
+    <text x="950" y="231" fill="#FF7777" font-size="16" font-family="Arial" text-anchor="middle">DATA LAYER</text>
+  </g>
+</svg>

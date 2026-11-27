@@ -207,3 +207,10 @@ Console-based projects and exercises focused on programming fundamentals.
 *Keep Learning · Keep Building · Keep Solving*
 
 </div>
+
+<!-- LATEST_PROJECT:START -->
+### 🚀 No Projects Published Yet
+
+I'm currently working on new projects.
+Stay tuned for upcoming updates! 💻
+<!-- LATEST_PROJECT:END -->

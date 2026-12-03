@@ -833,13 +833,14 @@ internal sealed class VisitStartScenario : IAsyncDisposable
         var parsed = new NpgsqlConnectionStringBuilder(connectionString);
         if (!IPAddress.TryParse(parsed.Host, out var address)
             || !IPAddress.IsLoopback(address)
+            || parsed.Port != 55433
             || !string.Equals(
                 parsed.Database,
-                "meditrack_visit_test",
+                "meditrack_isolated_test",
                 StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException(
-                "Visit start integration tests only run against the local meditrack_visit_test database.");
+                "Visit start integration tests only run against meditrack_isolated_test on loopback port 55433.");
         }
 
         return connectionString;

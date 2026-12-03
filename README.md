@@ -88,11 +88,10 @@ Tasks use the existing `Scheduled` and `Cancelled` statuses. Responses also incl
 
 ## Database integration tests
 
-Visit-start integration tests require the active migrations on a disposable local PostgreSQL database named `meditrack_visit_test`. Set `MEDITRACK_TEST_CONNECTION_STRING` to a loopback connection string and run:
+Visit-start integration tests require the active migrations on the isolated local PostgreSQL database named `meditrack_isolated_test`, published on loopback port `55433`. Set `MEDITRACK_TEST_CONNECTION_STRING` through a secure local environment mechanism, then run:
 
 ```powershell
-$env:MEDITRACK_TEST_CONNECTION_STRING = "Host=127.0.0.1;Port=5432;Database=meditrack_visit_test;Username=postgres;Password=YOUR_TEST_PASSWORD"
 dotnet test .\tests\MediTrack.Api.Tests\MediTrack.Api.Tests.csproj
 ```
 
-The tests reject non-loopback hosts and databases with any other name. Never point them at a development, production, or Supabase database.
+The tests reject non-loopback hosts and databases with any other name. Never point them at a development, production, or Supabase database. Do not store credentials in source files or commit them.

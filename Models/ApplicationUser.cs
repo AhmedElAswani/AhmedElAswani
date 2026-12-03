@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 
-namespace MediTrack.Api;
+namespace MediTrack.Api.Models;
 
 public class ApplicationUser : IdentityUser
 {

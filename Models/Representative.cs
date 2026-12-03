@@ -1,4 +1,4 @@
-namespace MediTrack.Api;
+namespace MediTrack.Api.Models;
 
 public class Representative
 {

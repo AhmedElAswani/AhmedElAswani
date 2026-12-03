@@ -1,0 +1,26 @@
+namespace MediTrack.Api.Contracts.CompanyAdmin;
+
+public sealed record CompanyAdminTaskResponse(
+    int Id,
+    string RepresentativeId,
+    string RepresentativeName,
+    bool RepresentativeIsActive,
+    int ClientId,
+    string ClientName,
+    string? ClientAddress,
+    string? ClientPhone,
+    bool ClientIsActive,
+    DateOnly ScheduledDate,
+    string Status,
+    int? VisitId,
+    string? VisitStatus,
+    DateTime? VisitStartedAtUtc,
+    DateTime? VisitCompletedAtUtc,
+    DateTime? VisitAbandonedAtUtc,
+    IReadOnlyList<CompanyAdminTaskMedicineResponse> Medicines,
+    string CreatedByUserId,
+    DateTime CreatedAtUtc,
+    DateTime UpdatedAtUtc,
+    DateTime? CancelledAtUtc,
+    string? CancelledByUserId,
+    string? CancelReason);

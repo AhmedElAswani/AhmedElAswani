@@ -1,0 +1,538 @@
+using System.Security.Claims;
+using MediTrack.Api.Contracts;
+using MediTrack.Api.Contracts.CompanyAdmin;
+using MediTrack.Api.Controllers;
+using MediTrack.Api.Data;
+using MediTrack.Api.Models;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Xunit;
+using Task = System.Threading.Tasks.Task;
+using TaskEntity = MediTrack.Api.Models.Task;
+
+namespace MediTrack.Api.Tests;
+
+public sealed class CompanyAdminTaskManagementTests
+{
+    [Fact]
+    public async Task DatabaseRoleCheckPreventsRepresentativesFromManagingTasks()
+    {
+        await using var scenario = await VisitStartScenario.CreateAsync();
+        await using var db = scenario.CreateDbContext();
+        var controller = CreateController(
+            db,
+            scenario.RepresentativeId,
+            "CompanyAdmin");
+
+        var result = Assert.IsType<ObjectResult>(await controller.ListTasks());
+        Assert.Equal(StatusCodes.Status403Forbidden, result.StatusCode);
+        Assert.Equal(
+            "FORBIDDEN",
+            Assert.IsType<ApiErrorResponse>(result.Value).Code);
+    }
+
+    [Fact]
+    public async Task AddAndUpdateTaskUseActiveCompanyRecordsAndAllowAnyScheduledDate()
+    {
+        await using var scenario = await VisitStartScenario.CreateAsync();
+        await using var db = scenario.CreateDbContext();
+        var medicine = NewMedicine(scenario.CompanyId, "Task medicine");
+        var secondMedicine = NewMedicine(scenario.CompanyId, "Updated task medicine");
+        db.Medicines.AddRange(medicine, secondMedicine);
+        await db.SaveChangesAsync();
+        var controller = CreateController(db, scenario.CreatorId);
+
+        var addResult = await controller.AddTask(new AddTaskRequest(
+            scenario.RepresentativeId,
+            scenario.CustomerId,
+            "2000-01-02",
+            [medicine.Id]));
+        var added = Assert.IsType<CompanyAdminTaskResponse>(
+            Assert.IsType<ObjectResult>(addResult).Value);
+        Assert.Equal(StatusCodes.Status201Created, Assert.IsType<ObjectResult>(addResult).StatusCode);
+        Assert.Equal(scenario.RepresentativeId, added.RepresentativeId);
+        Assert.Equal(scenario.CustomerId, added.ClientId);
+        Assert.Equal(new DateOnly(2000, 1, 2), added.ScheduledDate);
+        Assert.Equal("Scheduled", added.Status);
+        Assert.Null(added.VisitStatus);
+        Assert.Equal(scenario.CreatorId, added.CreatedByUserId);
+        Assert.Equal(added.CreatedAtUtc, added.UpdatedAtUtc);
+        Assert.Equal(medicine.Id, Assert.Single(added.Medicines).MedicineId);
+
+        var updateResult = await controller.UpdateTask(
+            added.Id,
+            new UpdateTaskRequest(
+                scenario.SecondaryRepresentativeId,
+                scenario.CustomerId,
+                "1999-12-31",
+                [secondMedicine.Id]));
+        var updated = Assert.IsType<CompanyAdminTaskResponse>(
+            Assert.IsType<OkObjectResult>(updateResult).Value);
+        Assert.Equal(scenario.SecondaryRepresentativeId, updated.RepresentativeId);
+        Assert.Equal(new DateOnly(1999, 12, 31), updated.ScheduledDate);
+        Assert.Equal(added.CreatedAtUtc, updated.CreatedAtUtc);
+        Assert.True(updated.UpdatedAtUtc > added.UpdatedAtUtc);
+        Assert.Equal(secondMedicine.Id, Assert.Single(updated.Medicines).MedicineId);
+
+        db.ChangeTracker.Clear();
+        var stored = await db.Tasks.SingleAsync(task => task.Id == added.Id);
+        Assert.Equal(scenario.CompanyId, stored.CompanyId);
+        Assert.Equal(scenario.CreatorId, stored.CreatedByUserId);
+        Assert.Equal("Scheduled", stored.Status);
+        Assert.Equal(
+            secondMedicine.Id,
+            await db.TaskMedicines
+                .Where(assignment => assignment.TaskId == added.Id)
+                .Select(assignment => assignment.MedicineId)
+                .SingleAsync());
+    }
+
+    [Fact]
+    public async Task TaskListIsTenantScopedIncludesInactiveAndVisitStatusAndIsOrdered()
+    {
+        await using var scenario = await VisitStartScenario.CreateAsync();
+        await using var db = scenario.CreateDbContext();
+        var controller = CreateController(db, scenario.CreatorId);
+        var now = DateTime.UtcNow;
+        var visitMedicine = NewMedicine(scenario.CompanyId, "Visit task medicine", now);
+        db.Medicines.Add(visitMedicine);
+        await db.SaveChangesAsync();
+        db.TaskMedicines.Add(new TaskMedicine
+        {
+            CompanyId = scenario.CompanyId,
+            TaskId = scenario.TaskId,
+            MedicineId = visitMedicine.Id
+        });
+        db.Tasks.Add(new TaskEntity
+        {
+            CompanyId = scenario.CompanyId,
+            RepresentativeId = scenario.RepresentativeId,
+            CustomerId = scenario.CustomerId,
+            ScheduledDate = DateOnly.FromDateTime(now.AddDays(2)),
+            Status = "Cancelled",
+            CreatedByUserId = scenario.CreatorId,
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now,
+            CancelledAtUtc = now,
+            CancelledByUserId = scenario.CreatorId,
+            CancelReason = "No longer required"
+        });
+
+        var foreign = await AddForeignRecordsAsync(db, now);
+        db.Tasks.Add(new TaskEntity
+        {
+            CompanyId = foreign.Company.Id,
+            RepresentativeId = foreign.Representative.UserId,
+            CustomerId = foreign.Client.Id,
+            ScheduledDate = DateOnly.FromDateTime(now.AddDays(30)),
+            Status = "Scheduled",
+            CreatedByUserId = foreign.RepresentativeUser.Id,
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now
+        });
+        await db.SaveChangesAsync();
+
+        var visit = NewCompletedVisit(scenario, scenario.TaskId, now);
+        db.Visits.Add(visit);
+        var representative = await db.Representatives.SingleAsync(
+            profile => profile.UserId == scenario.RepresentativeId);
+        var representativeUser = await db.Users.SingleAsync(
+            user => user.Id == scenario.RepresentativeId);
+        var client = await db.Customers.SingleAsync(
+            candidate => candidate.Id == scenario.CustomerId);
+        representative.IsActive = false;
+        representativeUser.IsActive = false;
+        client.IsActive = false;
+        await db.SaveChangesAsync();
+
+        var result = Assert.IsType<OkObjectResult>(await controller.ListTasks());
+        var tasks = Assert.IsAssignableFrom<IEnumerable<CompanyAdminTaskResponse>>(result.Value)
+            .ToList();
+        Assert.Equal(2, tasks.Count);
+        Assert.Equal(
+            tasks.OrderByDescending(task => task.ScheduledDate)
+                .ThenByDescending(task => task.CreatedAtUtc)
+                .ThenByDescending(task => task.Id)
+                .Select(task => task.Id),
+            tasks.Select(task => task.Id));
+
+        var completedTask = Assert.Single(tasks, task => task.Id == scenario.TaskId);
+        Assert.Equal("Scheduled", completedTask.Status);
+        Assert.Equal("Completed", completedTask.VisitStatus);
+        Assert.Equal(visit.Id, completedTask.VisitId);
+        Assert.False(completedTask.RepresentativeIsActive);
+        Assert.False(completedTask.ClientIsActive);
+        Assert.Single(completedTask.Medicines);
+        Assert.Contains(tasks, task => task.Status == "Cancelled");
+        Assert.DoesNotContain(tasks, task =>
+            task.RepresentativeId == foreign.Representative.UserId);
+
+        var foreignTask = await db.Tasks
+            .Where(task => task.CompanyId == foreign.Company.Id)
+            .Select(task => task.Id)
+            .SingleAsync();
+        Assert.IsType<NotFoundObjectResult>(
+            await controller.GetTask(foreignTask));
+    }
+
+    [Fact]
+    public async Task AddTaskRejectsInvalidDuplicateForeignAndInactiveRelatedRecords()
+    {
+        await using var scenario = await VisitStartScenario.CreateAsync();
+        await using var db = scenario.CreateDbContext();
+        var now = DateTime.UtcNow;
+        var medicine = NewMedicine(scenario.CompanyId, "Task validation medicine", now);
+        db.Medicines.Add(medicine);
+        await db.SaveChangesAsync();
+        var foreign = await AddForeignRecordsAsync(db, now);
+        var foreignMedicine = NewMedicine(foreign.Company.Id, "Foreign task medicine", now);
+        db.Medicines.Add(foreignMedicine);
+        await db.SaveChangesAsync();
+
+        var controller = CreateController(db, scenario.CreatorId);
+        AssertBadRequest(
+            await controller.AddTask(new AddTaskRequest(
+                scenario.RepresentativeId,
+                scenario.CustomerId,
+                "not-a-date",
+                [])),
+            "INVALID_TASK_DATE");
+        AssertBadRequest(
+            await controller.AddTask(new AddTaskRequest(
+                scenario.RepresentativeId,
+                scenario.CustomerId,
+                "2026-01-02",
+                [medicine.Id, medicine.Id])),
+            "DUPLICATE_TASK_MEDICINE");
+        AssertNotFound(
+            await controller.AddTask(new AddTaskRequest(
+                "missing-representative",
+                scenario.CustomerId,
+                "2026-01-02",
+                [medicine.Id])),
+            "REPRESENTATIVE_NOT_FOUND");
+        AssertNotFound(
+            await controller.AddTask(new AddTaskRequest(
+                scenario.RepresentativeId,
+                int.MaxValue,
+                "2026-01-02",
+                [medicine.Id])),
+            "CLIENT_NOT_FOUND");
+        AssertNotFound(
+            await controller.AddTask(new AddTaskRequest(
+                scenario.RepresentativeId,
+                scenario.CustomerId,
+                "2026-01-02",
+                [foreignMedicine.Id])),
+            "MEDICINE_NOT_FOUND");
+        AssertNotFound(
+            await controller.AddTask(new AddTaskRequest(
+                foreign.Representative.UserId,
+                scenario.CustomerId,
+                "2026-01-02",
+                [medicine.Id])),
+            "REPRESENTATIVE_NOT_FOUND");
+        AssertNotFound(
+            await controller.AddTask(new AddTaskRequest(
+                scenario.RepresentativeId,
+                foreign.Client.Id,
+                "2026-01-02",
+                [medicine.Id])),
+            "CLIENT_NOT_FOUND");
+
+        var representative = await db.Representatives.SingleAsync(
+            profile => profile.UserId == scenario.RepresentativeId);
+        var representativeUser = await db.Users.SingleAsync(
+            user => user.Id == scenario.RepresentativeId);
+        representative.IsActive = false;
+        representativeUser.IsActive = false;
+        await db.SaveChangesAsync();
+        AssertConflict(
+            await controller.AddTask(new AddTaskRequest(
+                scenario.RepresentativeId,
+                scenario.CustomerId,
+                "2026-01-02",
+                [medicine.Id])),
+            "REPRESENTATIVE_INACTIVE");
+
+        representative.IsActive = true;
+        representativeUser.IsActive = true;
+        var client = await db.Customers.SingleAsync(
+            candidate => candidate.Id == scenario.CustomerId);
+        client.IsActive = false;
+        await db.SaveChangesAsync();
+        AssertConflict(
+            await controller.AddTask(new AddTaskRequest(
+                scenario.RepresentativeId,
+                scenario.CustomerId,
+                "2026-01-02",
+                [medicine.Id])),
+            "CLIENT_INACTIVE");
+
+        client.IsActive = true;
+        medicine.IsActive = false;
+        await db.SaveChangesAsync();
+        AssertConflict(
+            await controller.AddTask(new AddTaskRequest(
+                scenario.RepresentativeId,
+                scenario.CustomerId,
+                "2026-01-02",
+                [medicine.Id])),
+            "MEDICINE_INACTIVE");
+    }
+
+    [Fact]
+    public async Task VisitFreezesTaskContextAndMedicinesAndPreventsCancellation()
+    {
+        await using var scenario = await VisitStartScenario.CreateAsync();
+        await using var db = scenario.CreateDbContext();
+        var medicine = NewMedicine(scenario.CompanyId, "Frozen task medicine");
+        db.Medicines.Add(medicine);
+        await db.SaveChangesAsync();
+        db.TaskMedicines.Add(new TaskMedicine
+        {
+            CompanyId = scenario.CompanyId,
+            TaskId = scenario.TaskId,
+            MedicineId = medicine.Id
+        });
+        await db.SaveChangesAsync();
+        var now = DateTime.UtcNow;
+        var visit = NewCompletedVisit(scenario, scenario.TaskId, now);
+        db.Visits.Add(visit);
+        await db.SaveChangesAsync();
+
+        var controller = CreateController(db, scenario.CreatorId);
+        AssertConflict(
+            await controller.UpdateTask(
+                scenario.TaskId,
+                new UpdateTaskRequest(
+                    scenario.SecondaryRepresentativeId,
+                    scenario.CustomerId,
+                    "2030-01-01",
+                    [])),
+            "TASK_FROZEN_AFTER_VISIT");
+        AssertConflict(
+            await controller.CancelTask(
+                scenario.TaskId,
+                new CancelTaskRequest("Cancellation after visit")),
+            "TASK_HAS_VISIT");
+
+        db.ChangeTracker.Clear();
+        var task = await db.Tasks.SingleAsync(candidate => candidate.Id == scenario.TaskId);
+        Assert.Equal(scenario.RepresentativeId, task.RepresentativeId);
+        Assert.Equal(scenario.CustomerId, task.CustomerId);
+        Assert.Equal(scenario.ScheduledDate, task.ScheduledDate);
+        Assert.Equal("Scheduled", task.Status);
+        Assert.True(await db.TaskMedicines.AnyAsync(assignment =>
+            assignment.TaskId == scenario.TaskId
+            && assignment.MedicineId == medicine.Id));
+        Assert.Equal("Completed", (await db.Visits.SingleAsync(
+            candidate => candidate.Id == visit.Id)).Status);
+    }
+
+    [Fact]
+    public async Task CancellationRequiresReasonAndPreservesTaskAndMedicines()
+    {
+        await using var scenario = await VisitStartScenario.CreateAsync();
+        await using var db = scenario.CreateDbContext();
+        var medicine = NewMedicine(scenario.CompanyId, "Cancellation medicine");
+        db.Medicines.Add(medicine);
+        await db.SaveChangesAsync();
+        var controller = CreateController(db, scenario.CreatorId);
+        var addResult = await controller.AddTask(new AddTaskRequest(
+            scenario.RepresentativeId,
+            scenario.CustomerId,
+            "2020-05-01",
+            [medicine.Id]));
+        var added = Assert.IsType<CompanyAdminTaskResponse>(
+            Assert.IsType<ObjectResult>(addResult).Value);
+
+        AssertBadRequest(
+            await controller.CancelTask(added.Id, new CancelTaskRequest("  ")),
+            "INVALID_TASK_CANCELLATION_REASON");
+        AssertBadRequest(
+            await controller.CancelTask(
+                added.Id,
+                new CancelTaskRequest(new string('r', 501))),
+            "INVALID_TASK_CANCELLATION_REASON");
+
+        Assert.IsType<NoContentResult>(
+            await controller.CancelTask(
+                added.Id,
+                new CancelTaskRequest("  No longer needed  ")));
+        AssertConflict(
+            await controller.UpdateTask(
+                added.Id,
+                new UpdateTaskRequest(
+                    scenario.RepresentativeId,
+                    scenario.CustomerId,
+                    "2020-05-01",
+                    [medicine.Id])),
+            "TASK_CANCELLED");
+        AssertConflict(
+            await controller.CancelTask(
+                added.Id,
+                new CancelTaskRequest("Another reason")),
+            "TASK_CANCELLED");
+
+        db.ChangeTracker.Clear();
+        var stored = await db.Tasks.SingleAsync(task => task.Id == added.Id);
+        Assert.Equal("Cancelled", stored.Status);
+        Assert.Equal("No longer needed", stored.CancelReason);
+        Assert.Equal(scenario.CreatorId, stored.CancelledByUserId);
+        Assert.NotNull(stored.CancelledAtUtc);
+        Assert.True(stored.UpdatedAtUtc >= stored.CancelledAtUtc);
+        Assert.True(await db.TaskMedicines.AnyAsync(assignment =>
+            assignment.TaskId == added.Id
+            && assignment.MedicineId == medicine.Id));
+    }
+
+    private static CompanyAdminTasksController CreateController(
+        ApplicationDbContext db,
+        string userId,
+        string roleClaim = "CompanyAdmin")
+    {
+        var controller = new CompanyAdminTasksController(
+            db,
+            NullLogger<CompanyAdminTasksController>.Instance);
+        controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = new DefaultHttpContext
+            {
+                User = new ClaimsPrincipal(new ClaimsIdentity(
+                [
+                    new Claim("sub", userId),
+                    new Claim(ClaimTypes.Role, roleClaim)
+                ], "test"))
+            }
+        };
+        return controller;
+    }
+
+    private static Medicine NewMedicine(
+        int companyId,
+        string name,
+        DateTime? now = null)
+    {
+        var timestamp = now ?? DateTime.UtcNow;
+        return new Medicine
+        {
+            CompanyId = companyId,
+            Name = name,
+            IsActive = true,
+            CreatedAtUtc = timestamp,
+            UpdatedAtUtc = timestamp
+        };
+    }
+
+    private static Visit NewCompletedVisit(
+        VisitStartScenario scenario,
+        int taskId,
+        DateTime now) =>
+        new()
+        {
+            CompanyId = scenario.CompanyId,
+            TaskId = taskId,
+            RepresentativeId = scenario.RepresentativeId,
+            CustomerId = scenario.CustomerId,
+            CustomerLatitude = VisitStartScenario.CustomerLatitude,
+            CustomerLongitude = VisitStartScenario.CustomerLongitude,
+            StartedAtUtc = now.AddHours(-1),
+            CheckInLatitude = VisitStartScenario.CustomerLatitude,
+            CheckInLongitude = VisitStartScenario.CustomerLongitude,
+            CheckInAccuracyMeters = 5m,
+            Status = "Completed",
+            CompletedAtUtc = now
+        };
+
+    private static async Task<ForeignRecords> AddForeignRecordsAsync(
+        ApplicationDbContext db,
+        DateTime now)
+    {
+        var company = new Company
+        {
+            Name = $"Foreign task test {Guid.NewGuid():N}",
+            TimeZoneId = "UTC",
+            IsActive = true,
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now
+        };
+        db.Companies.Add(company);
+        await db.SaveChangesAsync();
+
+        var email = $"foreign-task-{Guid.NewGuid():N}@example.test";
+        var user = new ApplicationUser
+        {
+            Id = Guid.NewGuid().ToString(),
+            UserName = email,
+            NormalizedUserName = email.ToUpperInvariant(),
+            Email = email,
+            NormalizedEmail = email.ToUpperInvariant(),
+            EmailConfirmed = true,
+            FullName = "Foreign Representative",
+            CompanyId = company.Id,
+            Role = "Representative",
+            IsActive = true,
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now
+        };
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+
+        var representative = new Representative
+        {
+            UserId = user.Id,
+            CompanyId = company.Id,
+            Role = "Representative",
+            IsActive = true,
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now
+        };
+        var client = new Customer
+        {
+            CompanyId = company.Id,
+            Name = "Foreign Client",
+            Latitude = 0m,
+            Longitude = 0m,
+            IsActive = true,
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now
+        };
+        db.Representatives.Add(representative);
+        db.Customers.Add(client);
+        await db.SaveChangesAsync();
+        return new ForeignRecords(company, user, representative, client);
+    }
+
+    private static void AssertBadRequest(IActionResult result, string expectedCode)
+    {
+        var badRequest = Assert.IsType<BadRequestObjectResult>(result);
+        Assert.Equal(
+            expectedCode,
+            Assert.IsType<ApiErrorResponse>(badRequest.Value).Code);
+    }
+
+    private static void AssertConflict(IActionResult result, string expectedCode)
+    {
+        var conflict = Assert.IsType<ConflictObjectResult>(result);
+        Assert.Equal(
+            expectedCode,
+            Assert.IsType<ApiErrorResponse>(conflict.Value).Code);
+    }
+
+    private static void AssertNotFound(IActionResult result, string expectedCode)
+    {
+        var notFound = Assert.IsType<NotFoundObjectResult>(result);
+        Assert.Equal(
+            expectedCode,
+            Assert.IsType<ApiErrorResponse>(notFound.Value).Code);
+    }
+
+    private sealed record ForeignRecords(
+        Company Company,
+        ApplicationUser RepresentativeUser,
+        Representative Representative,
+        Customer Client);
+}

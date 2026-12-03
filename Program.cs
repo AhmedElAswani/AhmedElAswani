@@ -1,10 +1,14 @@
 using System.Text;
-using MediTrack.Api;
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Authorization;
 using MediTrack.Api.Data;
+using MediTrack.Api.Models;
+using MediTrack.Api.Contracts;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -14,7 +18,7 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
     ?? throw new InvalidOperationException("Connection string 'DefaultConnection' was not found.");
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseSqlServer(connectionString));
+    options.UseNpgsql(connectionString));
 
 // Identity
 builder.Services
@@ -60,11 +64,125 @@ builder.Services
             IssuerSigningKey = new SymmetricSecurityKey(
                 Encoding.UTF8.GetBytes(jwtKey))
         };
+
+        options.Events = new Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerEvents
+        {
+            OnChallenge = async context =>
+            {
+                context.HandleResponse();
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                context.Response.ContentType = "application/json";
+                await context.Response.WriteAsJsonAsync(
+                    new ApiErrorResponse(
+                        "UNAUTHENTICATED",
+                        "Authentication is required."));
+            },
+            OnForbidden = async context =>
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                context.Response.ContentType = "application/json";
+                var endpoint = context.HttpContext.GetEndpoint();
+                var authorizeData = endpoint?.Metadata.GetOrderedMetadata<IAuthorizeData>() ?? [];
+                var isCompanyAdminEndpoint = authorizeData.Any(data => data.Policy == "CompanyAdmin");
+                var isSystemAdminEndpoint = authorizeData.Any(data => data.Policy == "SystemAdmin");
+                await context.Response.WriteAsJsonAsync(
+                    new ApiErrorResponse(
+                        "FORBIDDEN",
+                        isSystemAdminEndpoint
+                            ? "A SystemAdmin account is required."
+                            : isCompanyAdminEndpoint
+                                ? "A CompanyAdmin account is required."
+                                : "A representative account is required."));
+            }
+        };
     });
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("Representative", policy =>
+        policy.RequireRole("Representative"));
+    options.AddPolicy("CompanyAdmin", policy =>
+        policy.RequireRole("CompanyAdmin"));
+    options.AddPolicy("SystemAdmin", policy =>
+        policy.RequireRole("SystemAdmin"));
+});
 
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options =>
+{
+    options.AddDocumentTransformer((document, _, _) =>
+    {
+        document.Components ??= new OpenApiComponents();
+        var components = document.Components;
+        var securitySchemes = components.SecuritySchemes ??
+            new Dictionary<string, IOpenApiSecurityScheme>();
+        components.SecuritySchemes = securitySchemes;
+        securitySchemes["Bearer"] =
+            new OpenApiSecurityScheme
+            {
+                Type = SecuritySchemeType.Http,
+                Scheme = "bearer",
+                BearerFormat = "JWT",
+                Description = "JWT Bearer access token."
+            };
+
+        return System.Threading.Tasks.Task.CompletedTask;
+    });
+
+    options.AddOperationTransformer((operation, context, _) =>
+    {
+        var endpointMetadata =
+            context.Description.ActionDescriptor.EndpointMetadata;
+        if (endpointMetadata.OfType<IAuthorizeData>().Any()
+            && !endpointMetadata.OfType<IAllowAnonymous>().Any())
+        {
+            operation.Security ??= new List<OpenApiSecurityRequirement>();
+            operation.Security.Add(
+                new OpenApiSecurityRequirement
+                {
+                    [new OpenApiSecuritySchemeReference(
+                        "Bearer",
+                        context.Document,
+                        null)] = new List<string>()
+                });
+        }
+
+        var relativePath = context.Description.RelativePath?.TrimStart('/');
+        if (relativePath == "api/representative/tasks")
+        {
+            var dateParameter = operation.Parameters?
+                .OfType<OpenApiParameter>()
+                .SingleOrDefault(parameter => parameter.Name == "date");
+            if (dateParameter is not null)
+            {
+                dateParameter.Description =
+                    "Optional scheduled date in YYYY-MM-DD format. Defaults to the current date in the representative company's time zone.";
+                dateParameter.Schema = new OpenApiSchema
+                {
+                    Type = JsonSchemaType.String,
+                    Format = "date"
+                };
+            }
+
+            SetResponseExample(
+                operation,
+                "400",
+                """{"code":"INVALID_DATE","message":"Date must use YYYY-MM-DD."}""");
+        }
+        else if (relativePath == "api/representative/tasks/{taskId}")
+        {
+            SetResponseExample(
+                operation,
+                "400",
+                """{"code":"INVALID_TASK_ID","message":"Task ID must be a positive integer."}""");
+            SetResponseExample(
+                operation,
+                "404",
+                """{"code":"TASK_NOT_FOUND","message":"Task was not found."}""");
+        }
+
+        return System.Threading.Tasks.Task.CompletedTask;
+    });
+});
 var app = builder.Build();
 
 
@@ -72,6 +190,11 @@ var app = builder.Build();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint("/openapi/v1.json", "MediTrack API v1");
+        options.RoutePrefix = "swagger";
+    });
 }
 
 app.UseHttpsRedirection();
@@ -82,3 +205,17 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
+static void SetResponseExample(
+    OpenApiOperation operation,
+    string statusCode,
+    string example)
+{
+    if (operation.Responses is not null
+        && operation.Responses.TryGetValue(statusCode, out var response)
+        && response.Content is not null
+        && response.Content.TryGetValue("application/json", out var mediaType))
+    {
+        mediaType.Example = JsonNode.Parse(example);
+    }
+}

@@ -1,6 +1,6 @@
 # MedTrack Backend
 
-This repository contains the ASP.NET Core API and PostgreSQL persistence layer for the MedTrack Company and Representative Flutter apps. The cross-repository architecture, startup order, and submission checklist are in [the project delivery guide](docs/PROJECT_DELIVERY.md).
+This repository contains the ASP.NET Core API and PostgreSQL persistence layer for the MedTrack Company and Representative Flutter apps. For first-time setup, safe local database preparation, account creation, and the complete three-project run order, see [MEDTRACK_HOW_TO_RUN.md](MEDTRACK_HOW_TO_RUN.md). The delivery checklist is in [the project delivery guide](docs/PROJECT_DELIVERY.md).
 
 ## Requirements and configuration
 
@@ -36,13 +36,13 @@ The files under `Migrations/SqlServerArchive/` preserve the historical SQL Serve
 
 ## Run the API
 
-After configuring the database connection and JWT signing key, start the API:
+After configuring the database connection and JWT signing key, start the API using the checked-in HTTP launch profile:
 
 ```powershell
-dotnet run --project .\MediTrack.Api.csproj --urls http://127.0.0.1:5098
+dotnet run --project .\MediTrack.Api.csproj --launch-profile http
 ```
 
-In Development, OpenAPI is available at `/openapi/v1.json` and Swagger UI at `/swagger`. The Flutter app's API base URL must match the address and port used here.
+The profile listens at `http://localhost:5097` and sets the Development environment. OpenAPI is available at `http://localhost:5097/openapi/v1.json` and Swagger UI at `http://localhost:5097/swagger`. The Flutter app's API base URL must match the address and port used here. No stable demo accounts are seeded; use the interactive bootstrap utility and local account-provisioning flow described in the main guide.
 
 ## API overview
 

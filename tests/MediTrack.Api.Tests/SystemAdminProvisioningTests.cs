@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using System.Text.Json;
 using MediTrack.Api.Contracts;
 using MediTrack.Api.Contracts.Auth;
 using MediTrack.Api.Contracts.SystemAdmin;
@@ -100,9 +99,21 @@ public sealed class SystemAdminProvisioningTests
         var loginResult = await scenario.LoginAsync("loginadmin@test.com", "ValidPassword123");
         var loginResponse = Assert.IsType<OkObjectResult>(loginResult);
         Assert.Equal(StatusCodes.Status200OK, loginResponse.StatusCode);
-        var loginBody = JsonSerializer.SerializeToElement(loginResponse.Value);
-        var token = loginBody.GetProperty("accessToken").GetString();
-        Assert.False(string.IsNullOrWhiteSpace(token));
+        var loginBody = Assert.IsType<LoginResponse>(loginResponse.Value);
+        Assert.False(string.IsNullOrWhiteSpace(loginBody.AccessToken));
+        Assert.False(string.IsNullOrWhiteSpace(loginBody.RefreshToken));
+        Assert.True(loginBody.RefreshExpiresIn > 0);
+
+        var refreshResult = await scenario.RefreshAsync(loginBody.RefreshToken);
+        var refreshedBody = Assert.IsType<LoginResponse>(
+            Assert.IsType<OkObjectResult>(refreshResult).Value);
+        Assert.False(string.IsNullOrWhiteSpace(refreshedBody.RefreshToken));
+        Assert.NotEqual(loginBody.RefreshToken, refreshedBody.RefreshToken);
+
+        var logoutResult = await scenario.LogoutAsync(refreshedBody.RefreshToken);
+        Assert.IsType<NoContentResult>(logoutResult);
+        Assert.IsType<UnauthorizedObjectResult>(
+            await scenario.RefreshAsync(refreshedBody.RefreshToken));
 
         // The controller test supplies claims directly; it does not validate the token.
         var listResult = await scenario.ListTasksAsCompanyAdminAsync(createResponse.AdminUserId);
@@ -472,8 +483,12 @@ public sealed class SystemAdminProvisioningTests
         {
             await using var provider = CreateServiceProvider(_connectionString);
             await using var scope = provider.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-            var controller = new AuthController(userManager, CreateConfiguration())
+            var controller = new AuthController(
+                userManager,
+                CreateConfiguration(),
+                db)
             {
                 ControllerContext = new ControllerContext
                 {
@@ -482,6 +497,46 @@ public sealed class SystemAdminProvisioningTests
             };
 
             return await controller.Login(new LoginRequest(email, password));
+        }
+
+        public async Task<IActionResult> RefreshAsync(string refreshToken)
+        {
+            await using var provider = CreateServiceProvider(_connectionString);
+            await using var scope = provider.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var controller = new AuthController(
+                userManager,
+                CreateConfiguration(),
+                db)
+            {
+                ControllerContext = new ControllerContext
+                {
+                    HttpContext = new DefaultHttpContext()
+                }
+            };
+
+            return await controller.Refresh(new RefreshTokenRequest(refreshToken));
+        }
+
+        public async Task<IActionResult> LogoutAsync(string refreshToken)
+        {
+            await using var provider = CreateServiceProvider(_connectionString);
+            await using var scope = provider.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var controller = new AuthController(
+                userManager,
+                CreateConfiguration(),
+                db)
+            {
+                ControllerContext = new ControllerContext
+                {
+                    HttpContext = new DefaultHttpContext()
+                }
+            };
+
+            return await controller.Logout(new RefreshTokenRequest(refreshToken));
         }
 
         public async Task<IActionResult> ListTasksAsCompanyAdminAsync(string userId)

@@ -1,4 +1,5 @@
 using System.Data;
+using System.Globalization;
 using System.Security.Claims;
 using MediTrack.Api.Contracts;
 using MediTrack.Api.Contracts.CompanyAdmin;
@@ -61,6 +62,9 @@ public sealed class CompanyAdminReportsController : ControllerBase
             from task in taskJoin.DefaultIfEmpty()
             where report.CompanyId == admin.CompanyId
                 && representative.CompanyId == admin.CompanyId
+                && representative.Role == "Representative"
+                && representativeProfile.Role == "Representative"
+                && report.SubmittedByUserId == visit.RepresentativeId
                 && report.Status == "PendingReview"
             orderby report.SubmittedAtUtc, report.Id
             select new PendingReportItem(
@@ -82,6 +86,124 @@ public sealed class CompanyAdminReportsController : ControllerBase
             .ToListAsync();
 
         return Ok(reports);
+    }
+
+    [HttpGet]
+    [Microsoft.AspNetCore.Http.EndpointSummary("List submitted visit reports for the company")]
+    [Produces("application/json")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetReports()
+    {
+        var adminResult = await GetCompanyAdminAsync();
+        if (adminResult.Value is not CompanyAdminIdentity admin)
+        {
+            return adminResult.Result!;
+        }
+
+        var reports = await (
+            from report in _context.VisitReports.AsNoTracking()
+            join visit in _context.Visits.AsNoTracking()
+                on new { report.CompanyId, VisitId = report.VisitId }
+                equals new { visit.CompanyId, VisitId = visit.Id }
+            join customer in _context.Customers.AsNoTracking()
+                on new { visit.CompanyId, CustomerId = visit.CustomerId }
+                equals new { customer.CompanyId, CustomerId = customer.Id }
+            join representativeProfile in _context.Representatives.AsNoTracking()
+                on new { visit.CompanyId, UserId = visit.RepresentativeId }
+                equals new { representativeProfile.CompanyId, representativeProfile.UserId }
+            join representative in _context.Users.AsNoTracking()
+                on representativeProfile.UserId equals representative.Id
+            join task in _context.Tasks.AsNoTracking()
+                on new { visit.CompanyId, TaskId = visit.TaskId }
+                equals new { task.CompanyId, TaskId = task.Id }
+                into taskJoin
+            from task in taskJoin.DefaultIfEmpty()
+            where report.CompanyId == admin.CompanyId
+                && visit.CompanyId == admin.CompanyId
+                && customer.CompanyId == admin.CompanyId
+                && representative.CompanyId == admin.CompanyId
+                && representative.Role == "Representative"
+                && representativeProfile.Role == "Representative"
+                && report.SubmittedByUserId == visit.RepresentativeId
+            orderby report.SubmittedAtUtc descending, report.Id descending
+            select new
+            {
+                Report = report,
+                Visit = visit,
+                ScheduledDate = task == null ? null : (DateOnly?)task.ScheduledDate,
+                CustomerName = customer.Name,
+                CustomerAddress = customer.Address,
+                RepresentativeName = representative.FullName
+            })
+            .ToListAsync();
+
+        var visitIds = reports.Select(item => item.Visit.Id).Distinct().ToArray();
+        var medicines = await _context.VisitMedicines
+            .AsNoTracking()
+            .Where(item =>
+                item.CompanyId == admin.CompanyId
+                && visitIds.Contains(item.VisitId))
+            .OrderBy(item => item.VisitId)
+            .ThenBy(item => item.MedicineId)
+            .Select(item => new
+            {
+                item.VisitId,
+                item.MedicineId,
+                item.MedicineName,
+                item.Strength,
+                item.DosageForm,
+                item.Description
+            })
+            .ToListAsync();
+        var evaluations = await _context.Evaluations
+            .AsNoTracking()
+            .Where(item =>
+                item.CompanyId == admin.CompanyId
+                && visitIds.Contains(item.VisitId))
+            .ToDictionaryAsync(item => item.VisitId);
+
+        return Ok(reports.Select(item =>
+        {
+            evaluations.TryGetValue(item.Visit.Id, out var evaluation);
+            return new
+            {
+                reportId = item.Report.Id,
+                versionNumber = item.Report.VersionNumber,
+                status = item.Report.Status,
+                submittedAtUtc = item.Report.SubmittedAtUtc,
+                visitId = item.Visit.Id,
+                visitStartedAtUtc = item.Visit.StartedAtUtc,
+                scheduledDate = item.ScheduledDate?.ToString(
+                    "yyyy-MM-dd",
+                    CultureInfo.InvariantCulture),
+                summary = item.Report.Summary,
+                notes = item.Report.Notes,
+                nextStep = item.Report.NextStep,
+                reviewedAtUtc = item.Report.ReviewedAtUtc,
+                reviewComment = item.Report.ReviewComment,
+                evaluationId = evaluation?.Id,
+                evaluationScore = evaluation?.Score,
+                evaluationComment = evaluation?.Comment,
+                customer = new
+                {
+                    name = item.CustomerName,
+                    address = item.CustomerAddress
+                },
+                representative = new { fullName = item.RepresentativeName },
+                medicines = medicines
+                    .Where(medicine => medicine.VisitId == item.Visit.Id)
+                    .Select(medicine => new
+                    {
+                        medicineId = medicine.MedicineId,
+                        name = medicine.MedicineName,
+                        strength = medicine.Strength,
+                        dosageForm = medicine.DosageForm,
+                        description = medicine.Description
+                    })
+            };
+        }));
     }
 
     [HttpPost("{reportId:int}/approve")]

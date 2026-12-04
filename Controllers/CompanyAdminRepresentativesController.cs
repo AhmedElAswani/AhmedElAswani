@@ -340,6 +340,16 @@ public sealed class CompanyAdminRepresentativesController : ControllerBase
                 return MapIdentityErrors(updateResult);
             }
 
+            var revokeResult = await _userManager.RemoveAuthenticationTokenAsync(
+                target.User,
+                "MediTrack",
+                "RefreshToken");
+            if (!revokeResult.Succeeded)
+            {
+                await transaction.RollbackAsync();
+                return OperationFailed();
+            }
+
             await _context.SaveChangesAsync();
             await transaction.CommitAsync();
             return NoContent();
@@ -351,6 +361,78 @@ public sealed class CompanyAdminRepresentativesController : ControllerBase
             _logger.LogError(
                 exception,
                 "Failed to deactivate Representative {UserId}.",
+                userId);
+            return OperationFailed();
+        }
+    }
+
+    [HttpPost("{userId}/activate")]
+    [Produces("application/json")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status500InternalServerError)]
+    public async Task<IActionResult> ActivateRepresentative(string userId)
+    {
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return BadRequest(new ApiErrorResponse(
+                "INVALID_REPRESENTATIVE_ID",
+                "Representative ID is required."));
+        }
+
+        var adminResult = await GetCompanyAdminAsync();
+        if (adminResult.Value is not CompanyAdminIdentity admin)
+        {
+            return adminResult.Result!;
+        }
+
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        try
+        {
+            await _context.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                SELECT 1
+                FROM "Representatives"
+                WHERE "UserId" = {userId}
+                  AND "CompanyId" = {admin.CompanyId}
+                  AND "Role" = 'Representative'
+                FOR UPDATE
+                """);
+
+            var target = await FindRepresentativeAsync(userId, admin.CompanyId);
+            if (target is null)
+            {
+                await transaction.RollbackAsync();
+                return RepresentativeNotFound();
+            }
+
+            var now = DateTime.UtcNow;
+            target.User.IsActive = true;
+            target.User.UpdatedAtUtc = now;
+            target.Representative.IsActive = true;
+            target.Representative.UpdatedAtUtc = now;
+
+            var updateResult = await _userManager.UpdateAsync(target.User);
+            if (!updateResult.Succeeded)
+            {
+                await transaction.RollbackAsync();
+                return MapIdentityErrors(updateResult);
+            }
+
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+            return NoContent();
+        }
+        catch (DbUpdateException exception)
+        {
+            await transaction.RollbackAsync();
+            _context.ChangeTracker.Clear();
+            _logger.LogError(
+                exception,
+                "Failed to activate Representative {UserId}.",
                 userId);
             return OperationFailed();
         }

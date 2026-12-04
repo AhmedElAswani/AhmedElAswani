@@ -282,6 +282,64 @@ public sealed class CompanyAdminClientsController : ControllerBase
         }
     }
 
+    [HttpPost("{clientId:int}/activate")]
+    [Produces("application/json")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status500InternalServerError)]
+    public async Task<IActionResult> ActivateClient(int clientId)
+    {
+        if (clientId <= 0)
+        {
+            return InvalidClientId();
+        }
+
+        var adminResult = await GetCompanyAdminAsync();
+        if (adminResult.Value is not CompanyAdminIdentity admin)
+        {
+            return adminResult.Result!;
+        }
+
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        try
+        {
+            await _context.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                SELECT 1
+                FROM "Customers"
+                WHERE "Id" = {clientId}
+                  AND "CompanyId" = {admin.CompanyId}
+                FOR UPDATE
+                """);
+
+            var client = await FindClientAsync(clientId, admin.CompanyId);
+            if (client is null)
+            {
+                await transaction.RollbackAsync();
+                return ClientNotFound();
+            }
+
+            client.IsActive = true;
+            client.UpdatedAtUtc = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+            return NoContent();
+        }
+        catch (DbUpdateException exception)
+        {
+            await transaction.RollbackAsync();
+            _context.ChangeTracker.Clear();
+            _logger.LogError(
+                exception,
+                "Failed to activate Client {ClientId}.",
+                clientId);
+            return OperationFailed();
+        }
+    }
+
     private async Task<Customer?> FindClientAsync(int clientId, int companyId) =>
         await _context.Customers.SingleOrDefaultAsync(client =>
             client.Id == clientId

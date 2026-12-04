@@ -95,10 +95,15 @@ I'm interested in designing maintainable, scalable, and well-structured applicat
 ## 🚀 Latest Project
 
 <!-- LATEST_PROJECT:START -->
-### 🚀 No Projects Published Yet
+### 🚀 medtrack_backend
 
-I'm currently working on new projects.
-Stay tuned for upcoming updates! 💻
+A project I'm working on.
+
+**Primary Language:** `C#`
+
+[View Project](https://github.com/AhmedElAswani/medtrack_backend)
+
+<sub>Last pushed: 2026-12-04</sub>
 <!-- LATEST_PROJECT:END -->
 
 ---

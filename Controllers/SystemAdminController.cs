@@ -141,11 +141,13 @@ public sealed class SystemAdminController : ControllerBase
         }
 
         companyName = request.CompanyName?.Trim() ?? string.Empty;
-        if (string.IsNullOrWhiteSpace(companyName) || companyName.Length > 200)
+        if (string.IsNullOrWhiteSpace(companyName)
+            || companyName.Length < 2
+            || companyName.Length > 200)
         {
             return new BadRequestObjectResult(new ApiErrorResponse(
                 "INVALID_COMPANY_NAME",
-                "Company name is required and must be at most 200 characters."));
+                "Company name must be between 2 and 200 characters."));
         }
 
         timeZoneId = request.TimeZoneId?.Trim() ?? string.Empty;

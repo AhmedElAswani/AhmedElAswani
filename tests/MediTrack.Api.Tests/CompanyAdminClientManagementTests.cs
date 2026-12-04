@@ -22,6 +22,51 @@ namespace MediTrack.Api.Tests;
 public sealed class CompanyAdminClientManagementTests
 {
     [Fact]
+    public async Task ListReturnsActiveAndInactiveClientsOnlyFromTheAdminsCompany()
+    {
+        await using var scenario = await VisitStartScenario.CreateAsync();
+        await using var db = scenario.CreateDbContext();
+        var admin = CreateController(db, scenario.CreatorId);
+
+        var existingClient = await db.Customers.SingleAsync(
+            client => client.Id == scenario.CustomerId);
+        existingClient.IsActive = false;
+
+        var now = DateTime.UtcNow;
+        var foreignCompany = new Company
+        {
+            Name = $"Foreign client list test {Guid.NewGuid():N}",
+            TimeZoneId = "UTC",
+            IsActive = true,
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now
+        };
+        db.Companies.Add(foreignCompany);
+        await db.SaveChangesAsync();
+
+        db.Customers.Add(new Customer
+        {
+            CompanyId = foreignCompany.Id,
+            Name = "Foreign client",
+            IsActive = true,
+            Latitude = VisitStartScenario.CustomerLatitude,
+            Longitude = VisitStartScenario.CustomerLongitude,
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now
+        });
+        await db.SaveChangesAsync();
+
+        var result = await admin.ListClients();
+
+        var response = Assert.IsType<OkObjectResult>(result);
+        var clients = Assert.IsAssignableFrom<IEnumerable<CompanyAdminClientResponse>>(
+            response.Value);
+        var client = Assert.Single(clients);
+        Assert.Equal(scenario.CustomerId, client.Id);
+        Assert.False(client.IsActive);
+    }
+
+    [Fact]
     public async Task AddCreatesActiveClientAndAllowsDuplicateNames()
     {
         await using var scenario = await VisitStartScenario.CreateAsync();

@@ -26,7 +26,7 @@ namespace MediTrack.Api.Tests;
 public sealed class CompanyAdminRepresentativeManagementTests
 {
     [Fact]
-    public async Task ListReturnsOnlyActiveRepresentativesFromTheAdminsCompany()
+    public async Task ListReturnsActiveAndInactiveRepresentativesFromTheAdminsCompany()
     {
         await using var scenario = await VisitStartScenario.CreateAsync();
         await using var admin = CreateAdminSession(scenario);
@@ -48,17 +48,21 @@ public sealed class CompanyAdminRepresentativeManagementTests
         var response = Assert.IsType<OkObjectResult>(result);
         var representatives = Assert.IsAssignableFrom<IEnumerable<CompanyAdminRepresentativeResponse>>(
             response.Value);
-        var representative = Assert.Single(representatives);
-        Assert.Equal(scenario.RepresentativeId, representative.UserId);
-        Assert.True(representative.IsActive);
-        Assert.DoesNotContain(representatives, candidate => candidate.UserId == foreignRepresentativeId);
-        Assert.DoesNotContain(
-            representatives,
+        var representativeRecords = representatives.ToArray();
+        Assert.Equal(2, representativeRecords.Length);
+        var activeRepresentative = Assert.Single(
+            representativeRecords,
+            candidate => candidate.UserId == scenario.RepresentativeId);
+        Assert.True(activeRepresentative.IsActive);
+        var inactiveRepresentative = Assert.Single(
+            representativeRecords,
             candidate => candidate.UserId == scenario.SecondaryRepresentativeId);
+        Assert.False(inactiveRepresentative.IsActive);
+        Assert.DoesNotContain(representatives, candidate => candidate.UserId == foreignRepresentativeId);
     }
 
     [Fact]
-    public async Task ListReturnsAnEmptyArrayWhenTheCompanyHasNoActiveRepresentatives()
+    public async Task ListReturnsInactiveRepresentativesWhenNoActiveRepresentativesRemain()
     {
         await using var scenario = await VisitStartScenario.CreateAsync();
         await using var admin = CreateAdminSession(scenario);
@@ -88,9 +92,10 @@ public sealed class CompanyAdminRepresentativeManagementTests
         var result = await admin.Controller.ListRepresentatives();
 
         var response = Assert.IsType<OkObjectResult>(result);
-        Assert.Empty(Assert.IsAssignableFrom<IEnumerable<CompanyAdminRepresentativeResponse>>(
-            response.Value));
-        Assert.Equal("[]", JsonSerializer.Serialize(response.Value));
+        var representatives = Assert.IsAssignableFrom<IEnumerable<CompanyAdminRepresentativeResponse>>(
+            response.Value);
+        Assert.Equal(2, representatives.Count());
+        Assert.All(representatives, representative => Assert.False(representative.IsActive));
     }
 
     [Fact]
@@ -151,24 +156,22 @@ public sealed class CompanyAdminRepresentativeManagementTests
     }
 
     [Fact]
-    public async Task ListRejectsACompanyAdminWithoutAValidCompany()
+    public async Task CompanyAdminCannotBePersistedWithoutACompany()
     {
         await using var scenario = await VisitStartScenario.CreateAsync();
         await using (var db = scenario.CreateDbContext())
         {
             var adminUser = await db.Users.SingleAsync(user => user.Id == scenario.CreatorId);
             adminUser.CompanyId = null;
-            await db.SaveChangesAsync();
+            var exception = await Assert.ThrowsAsync<DbUpdateException>(
+                () => db.SaveChangesAsync());
+            var postgresException = Assert.IsType<PostgresException>(
+                exception.InnerException);
+            Assert.Equal(PostgresErrorCodes.CheckViolation, postgresException.SqlState);
+            Assert.Equal(
+                "CK_AspNetUsers_Role_CompanyId",
+                postgresException.ConstraintName);
         }
-
-        await using var admin = CreateAdminSession(scenario);
-        var result = await admin.Controller.ListRepresentatives();
-
-        var response = Assert.IsType<ObjectResult>(result);
-        Assert.Equal(StatusCodes.Status403Forbidden, response.StatusCode);
-        Assert.Equal(
-            "COMPANY_ADMIN_COMPANY_REQUIRED",
-            Assert.IsType<ApiErrorResponse>(response.Value).Code);
     }
 
     [Fact]

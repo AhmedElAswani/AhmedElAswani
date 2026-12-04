@@ -49,10 +49,8 @@ public sealed class CompanyAdminRepresentativesController : ControllerBase
                 on representative.UserId equals user.Id
             where representative.CompanyId == admin.CompanyId
                 && representative.Role == "Representative"
-                && representative.IsActive
                 && user.CompanyId == admin.CompanyId
                 && user.Role == "Representative"
-                && user.IsActive
             orderby user.FullName, user.Id
             select new CompanyAdminRepresentativeResponse(
                 user.Id,

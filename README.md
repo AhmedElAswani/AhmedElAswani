@@ -1,16 +1,22 @@
-# MediTrack API
+# MedTrack Backend
 
-## PostgreSQL setup
+This repository contains the ASP.NET Core API and PostgreSQL persistence layer for the MedTrack Company and Representative Flutter apps. The cross-repository architecture, startup order, and submission checklist are in [the project delivery guide](docs/PROJECT_DELIVERY.md).
 
-The API targets .NET 10 and uses EF Core 10 with the Npgsql PostgreSQL provider. Install the .NET 10 SDK and the EF Core CLI tools (`dotnet-ef` 10.x). A fresh PostgreSQL database is required; Supabase is supported.
+## Requirements and configuration
 
-Configure `ConnectionStrings:DefaultConnection` through a secret store or environment variable. Do not put database credentials in this repository or in Flutter applications. For local development, use .NET user secrets:
+The API targets .NET 10, EF Core 10, and PostgreSQL. Install the .NET 10 SDK and EF Core CLI tools (`dotnet-ef` 10.x). PostgreSQL-compatible hosted databases are supported when their SSL requirements are configured correctly.
 
-```powershell
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=YOUR_HOST;Port=5432;Database=YOUR_DATABASE;Username=YOUR_USER;Password=YOUR_PASSWORD;SSL Mode=Require"
-```
+Provide these settings through a local secret manager or the hosting platform's secret configuration:
 
-For deployment, set the `ConnectionStrings__DefaultConnection` environment variable through the hosting platform's secret configuration. Use the SSL settings required by your PostgreSQL host.
+- `ConnectionStrings__DefaultConnection`
+- `Jwt__SigningKey`
+- `ASPNETCORE_ENVIRONMENT` (optional; use `Development` to expose Swagger UI and OpenAPI)
+
+Never commit database credentials or JWT signing material. Do not pass secrets as command-line literals or put them in Flutter configuration.
+
+## Database setup
+
+Configure PostgreSQL through an approved local or hosted PostgreSQL service. If using the official PostgreSQL container image, its initialization variables are `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD`; supply values through a secret manager, not source files.
 
 From the repository root, create the schema by applying the active EF Core migrations:
 
@@ -27,6 +33,35 @@ dotnet run --project tools/MediTrack.AdminBootstrap -- create
 The bootstrap utility refuses to create an administrator if users already exist, requires all active migrations to be applied, and refuses a database named `MediTrack`. It prompts for the email, full name, and password.
 
 The files under `Migrations/SqlServerArchive/` preserve the historical SQL Server migrations and snapshot for reference. They are excluded from compilation and are not active EF Core migrations; PostgreSQL uses the separate active migration baseline in `Migrations/`.
+
+## Run the API
+
+After configuring the database connection and JWT signing key, start the API:
+
+```powershell
+dotnet run --project .\MediTrack.Api.csproj --urls http://127.0.0.1:5098
+```
+
+In Development, OpenAPI is available at `/openapi/v1.json` and Swagger UI at `/swagger`. The Flutter app's API base URL must match the address and port used here.
+
+## API overview
+
+Authenticated routes use JWT bearer tokens. Role policies and server-side identity/company scoping are enforced by the API.
+
+- Authentication: `POST /api/Auth/login`, `GET /api/me`
+- System administration: `POST /api/system-admin/companies`
+- Company representatives: `GET`, `POST`, `PUT`, deactivate under `/api/company-admin/representatives`; medicine assignments are nested under that route
+- Company clients: `GET` and `POST /api/company-admin/clients`, `PUT` client/location, and `POST` deactivate
+- Company medicines: `/api/company-admin/medicines`
+- Company tasks: `/api/company-admin/tasks`
+- Report review: `GET /api/company-admin/reports/pending`, `POST /api/company-admin/reports/{reportId}/approve`, `POST /api/company-admin/reports/{reportId}/request-revision`
+- Representative tasks and visits: `/api/representative/tasks`, `/api/representative/visits`
+- Representative report submission: `POST /api/representative/visits/{visitId}/reports`
+- Representative insights: `GET /api/representative/reports`, `GET /api/representative/reports/{reportId}`, `GET /api/representative/performance`
+
+Representative insights are scoped to the authenticated Representative and company. Performance date ranges use inclusive company-local calendar dates; the response counts completed and abandoned visits by terminal timestamp, submitted report versions, recorded evaluation scores, and completed/(completed + abandoned). Rates and averages are null when there is no denominator/data.
+
+Company clients use the existing Customer entity and table. The list route returns active and inactive clients belonging only to the authenticated CompanyAdmin's company.
 
 ## Audit record retention
 
@@ -88,10 +123,16 @@ Tasks use the existing `Scheduled` and `Cancelled` statuses. Responses also incl
 
 ## Database integration tests
 
-Visit-start integration tests require the active migrations on the isolated local PostgreSQL database named `meditrack_isolated_test`, published on loopback port `55433`. Set `MEDITRACK_TEST_CONNECTION_STRING` through a secure local environment mechanism, then run:
+The database-backed test suite requires an available isolated PostgreSQL database with active migrations. The visit-start test fixture accepts only `meditrack_isolated_test` on loopback port `55433`. Configure `MEDITRACK_TEST_CONNECTION_STRING` through a secure local environment mechanism, then run:
 
 ```powershell
 dotnet test .\tests\MediTrack.Api.Tests\MediTrack.Api.Tests.csproj
 ```
 
-The tests reject non-loopback hosts and databases with any other name. Never point them at a development, production, or Supabase database. Do not store credentials in source files or commit them.
+The visit-start fixture rejects non-loopback hosts, other ports, and databases with any other name. Never point tests at a development, production, or Supabase database. Do not store credentials in source files or commit them.
+
+## Known limitations
+
+- Database-backed integration tests and live end-to-end workflows require an available isolated PostgreSQL database and authorized test accounts.
+- V1 does not send Representative invitations or password-reset messages.
+- There is no dedicated notifications API.

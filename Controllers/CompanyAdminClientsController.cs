@@ -25,6 +25,29 @@ public sealed class CompanyAdminClientsController : ControllerBase
         _logger = logger;
     }
 
+    [HttpGet]
+    [Produces("application/json")]
+    [ProducesResponseType(typeof(IReadOnlyList<CompanyAdminClientResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> ListClients()
+    {
+        var adminResult = await GetCompanyAdminAsync();
+        if (adminResult.Value is not CompanyAdminIdentity admin)
+        {
+            return adminResult.Result!;
+        }
+
+        var clients = await _context.Customers
+            .AsNoTracking()
+            .Where(client => client.CompanyId == admin.CompanyId)
+            .OrderBy(client => client.Name)
+            .ThenBy(client => client.Id)
+            .ToListAsync();
+
+        return Ok(clients.Select(ToResponse).ToArray());
+    }
+
     [HttpPost]
     [Produces("application/json")]
     [ProducesResponseType(typeof(CompanyAdminClientResponse), StatusCodes.Status201Created)]

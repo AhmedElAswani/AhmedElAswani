@@ -21,6 +21,28 @@ namespace MediTrack.Api.Tests;
 public sealed class SystemAdminProvisioningTests
 {
     [Fact]
+    public async Task CreateCompanyRejectsSingleCharacterNameBeforeDatabaseAccess()
+    {
+        var controller = new SystemAdminController(
+            null!,
+            null!,
+            NullLogger<SystemAdminController>.Instance);
+
+        var result = await controller.CreateCompany(new CreateCompanyRequest(
+            "A",
+            "UTC",
+            "admin@test.com",
+            "Admin",
+            "ValidPassword123"));
+
+        var badRequest = Assert.IsType<BadRequestObjectResult>(result);
+        Assert.Equal(StatusCodes.Status400BadRequest, badRequest.StatusCode);
+        Assert.Equal(
+            "INVALID_COMPANY_NAME",
+            Assert.IsType<ApiErrorResponse>(badRequest.Value).Code);
+    }
+
+    [Fact]
     public async Task CreateCompanyAndAdmin_Succeeds()
     {
         await using var scenario = await SystemAdminScenario.CreateAsync();

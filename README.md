@@ -95,15 +95,15 @@ I'm interested in designing maintainable, scalable, and well-structured applicat
 ## 🚀 Latest Project
 
 <!-- LATEST_PROJECT:START -->
-### 🚀 medtrack_backend
+### 🚀 medtrack_system_admin_app
 
 A project I'm working on.
 
-**Primary Language:** `C#`
+**Primary Language:** `Dart`
 
-[View Project](https://github.com/AhmedElAswani/medtrack_backend)
+[View Project](https://github.com/AhmedElAswani/medtrack_system_admin_app)
 
-<sub>Last pushed: 2026-12-04</sub>
+<sub>Last pushed: 2026-12-05</sub>
 <!-- LATEST_PROJECT:END -->
 
 ---
